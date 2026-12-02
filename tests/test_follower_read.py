@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 
 from cockroachdb.core.follower_read import FollowerReadContext
+from cockroachdb.core.metrics import InMemoryMetricsCollector
+from cockroachdb.core.template import AsyncCockroachDBTemplate, CockroachDBTemplate
 from cockroachdb.decorators import follower_read
 from cockroachdb.staleness import build_staleness
 
@@ -148,3 +150,42 @@ class TestFollowerReadDecoratorAdditive:
             @follower_read(minutes_ago=-5)
             def query() -> None:
                 pass
+
+
+class TestFollowerReadMetrics:
+    """The template's follower_read() CM must record the follower-read metric.
+
+    Regression guard: ``record_follower_read`` was implemented by every collector
+    (InMemory/Prometheus/OTel/Noop) but never called — ``follower_read()`` set the
+    staleness context and yielded without touching ``self._metrics``, so follower
+    reads were silently unmetered in every backend.
+    """
+
+    def test_sync_follower_read_records_duration(self) -> None:
+        metrics = InMemoryMetricsCollector()
+        template = CockroachDBTemplate("postgresql://ignored", metrics=metrics)
+        assert metrics.follower_reads == []
+        with template.follower_read():
+            pass  # a real follower read would run here via execute()/a cursor
+        assert len(metrics.follower_reads) == 1
+        assert metrics.follower_reads[0] >= 0.0
+
+    def test_async_follower_read_records_duration(self) -> None:
+        # AsyncCockroachDBTemplate.follower_read is a *sync* context manager
+        # (it only sets the staleness context), so no event loop is needed.
+        metrics = InMemoryMetricsCollector()
+        template = AsyncCockroachDBTemplate("postgresql://ignored", metrics=metrics)
+        with template.follower_read():
+            pass
+        assert len(metrics.follower_reads) == 1
+
+    def test_not_recorded_when_body_raises(self) -> None:
+        # record_follower_read has no failure channel, so a scope whose body
+        # raises is deliberately NOT counted: recording its duration would
+        # pollute the "follower reads performed" distribution with failures.
+        metrics = InMemoryMetricsCollector()
+        template = CockroachDBTemplate("postgresql://ignored", metrics=metrics)
+        with pytest.raises(ValueError):
+            with template.follower_read():
+                raise ValueError("boom")
+        assert metrics.follower_reads == []

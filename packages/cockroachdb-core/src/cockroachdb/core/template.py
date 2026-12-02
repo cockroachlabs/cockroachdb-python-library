@@ -169,6 +169,7 @@ class CockroachDBTemplate:
         Staleness is additive; see :meth:`FollowerReadContext.scoped`. A
         negative additive part raises ``ValueError``.
         """
+        start = time.monotonic()
         with FollowerReadContext.scoped(
             staleness,
             hours_ago=hours_ago,
@@ -176,6 +177,10 @@ class CockroachDBTemplate:
             seconds_ago=seconds_ago,
         ):
             yield self
+        # Record only on clean exit. record_follower_read has no failure channel,
+        # so a scope whose body raised is not counted (recording it would pollute
+        # the follower-read duration distribution with failures).
+        self._metrics.record_follower_read((time.monotonic() - start) * 1000)
 
 
 class AsyncRegionalTemplate:
@@ -275,6 +280,7 @@ class AsyncCockroachDBTemplate:
         Staleness is additive; see :meth:`FollowerReadContext.scoped`. A
         negative additive part raises ``ValueError``.
         """
+        start = time.monotonic()
         with FollowerReadContext.scoped(
             staleness,
             hours_ago=hours_ago,
@@ -282,3 +288,7 @@ class AsyncCockroachDBTemplate:
             seconds_ago=seconds_ago,
         ):
             yield self
+        # Record only on clean exit. record_follower_read has no failure channel,
+        # so a scope whose body raised is not counted (recording it would pollute
+        # the follower-read duration distribution with failures).
+        self._metrics.record_follower_read((time.monotonic() - start) * 1000)
