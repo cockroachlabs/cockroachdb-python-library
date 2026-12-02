@@ -5,7 +5,7 @@
 --extra-index-url https://cockroachlabs.github.io/cockroachdb-python-library/simple/
 
 cockroachdb==0.1.4
-cockroachdb-core==0.3.0  # metrics (RetryEngine) + follower-read/region context
+cockroachdb-core==0.3.1  # metrics (RetryEngine + follower-read) + region context
 cockroachdb-sqlalchemy==0.3.0  # multi-region schema check (verify_multiregion_schema + ORM mixins); pulls sqlalchemy>=2.0
 cockroachdb-cdc==0.2.0   # changefeed handlers + webhook payload parsing
 cockroachdb-ai==0.2.0    # pgvector vector store (semantic search); CREATE VECTOR INDEX needs cockroach >= v26.2
