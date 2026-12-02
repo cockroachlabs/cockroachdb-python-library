@@ -6,6 +6,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Versions are per
 package; this entry covers the `cockroachdb`, `cockroachdb-core`, and
 `cockroachdb-sqlalchemy` packages.
 
+## [cockroachdb-core 0.3.1] - 2026-12-02
+
+Follower reads are now metered. `record_follower_read` was implemented by every
+metrics collector but never called, so follower-read metrics silently stayed at
+zero in every backend.
+
+### Fixed
+- **`CockroachDBTemplate.follower_read()` / `AsyncCockroachDBTemplate.follower_read()`
+  never recorded the follower-read metric.** The context manager activated the
+  staleness context and yielded without touching the metrics collector, so
+  `record_follower_read` (implemented on the `InMemory`, `Prometheus`,
+  `OpenTelemetry`, and `Noop` collectors) was dead code. Both context managers now
+  record the scope duration via `record_follower_read` on clean exit. The metric
+  has no failure channel, so a scope whose body raises is deliberately not counted.
+
 ## [0.1.2] - 2026-10-28
 
 Follower reads can now target a specific staleness, and a `@follower_read` /
