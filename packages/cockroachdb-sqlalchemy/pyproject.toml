@@ -9,6 +9,7 @@ description = "CockroachDB Python Library — SQLAlchemy 2.0 adapter with retry,
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
 authors = [{ name = "Felipe Gutierrez" }]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -46,3 +47,13 @@ cockroachdb-core = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cockroachdb"]
+
+# The LICENSE and THIRD-PARTY-NOTICES.md (psycopg LGPL disclosure) live once at
+# the repo root. Pull them into the sdist root so the wheel — built from the
+# sdist by `uv build` — finds them via the license-files globs above and packs
+# them into the .dist-info/licenses/ dir. sdist.force-include (not wheel) is used
+# so editable/source builds (`uv sync`) are unaffected. See the identical note on
+# AGENTS.md in packages/cockroachdb/pyproject.toml.
+[tool.hatch.build.targets.sdist.force-include]
+"../../LICENSE" = "LICENSE"
+"../../THIRD-PARTY-NOTICES.md" = "THIRD-PARTY-NOTICES.md"
